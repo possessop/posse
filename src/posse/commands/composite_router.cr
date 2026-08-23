@@ -8,13 +8,13 @@ module Posse
           {% behaviors = [] of ASTNode %}
 
           {% for method in @type.methods %}
-            {% if ann = method.annotation(Posse::Commands::Behavior) %}
-              {% behaviors << ann[0] %}
+            {% if behavior_annotation = method.annotation(Posse::Commands::Behavior) %}
+              {% behaviors << behavior_annotation[0] %}
             {% end %}
           {% end %}
 
           def self.route_to_child(child, command, **kwargs) : Posse::Commands::Result
-            Log.debug { "Routing #{command.class} to child #{child}" }
+            Log.debug { "Routing #{command.class.schema_type} to child #{child}" }
 
             {% if behaviors.empty? %}
               child.dispatch(command, **kwargs)
@@ -32,7 +32,7 @@ module Posse
           end
 
           def self.dispatch(command : Posse::Commands::Command, **kwargs) : Posse::Commands::Result
-            Log.debug { "Dispatching #{command.class}" }
+            Log.debug { "Dispatching #{command.schema_type}" }
 
             case command
             {% for method in @type.methods %}
@@ -47,7 +47,7 @@ module Posse
               {% end %}
             {% end %}
             else
-              Log.warn { "No route found for #{command.class}" }
+              Log.warn { "No route found for #{command.schema_type}" }
 
               raise Posse::Commands::Exceptions::UnhandledCommand.new(
                 command,
@@ -62,7 +62,7 @@ module Posse
               {% for child_method in child.methods %}
                 {% if route_annotation = child_method.annotation(Posse::Commands::Route) %}
                   def self.dispatch(command : {{ route_annotation[:command] }}, **kwargs) : Posse::Commands::Result
-                    Log.debug { "Dispatching #{command.class} directly to #{ {{ child.stringify }} }" }
+                    Log.debug { "Dispatching #{command.schema_type} directly to #{ {{ child.stringify }} }" }
                     route_to_child({{ child }}, command, **kwargs)
                   end
                 {% end %}

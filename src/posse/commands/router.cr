@@ -31,21 +31,25 @@ module Posse
             Log.debug { "Subscribing store #{store.object_id}" }
 
             \{% for projector in Object.all_subclasses.select { |t| t.ancestors.includes?(Posse::Projectors::Projector) } %}
-              store.subscribe(\{{ projector }}.name) do |event, metadata|
+              \{% projector_name = projector.name.gsub(/::/, ".").stringify %}
+
+              store.subscribe(\{{ projector_name }}) do |event, metadata|
                 \{{ projector }}.handle(event, metadata)
 
                 if event_number = metadata["event_number"]?
-                  store.acknowledge(\{{ projector }}.name, event_number.as_i64)
+                  store.acknowledge(\{{ projector_name }}, event_number.as_i64)
                 end
               end
             \{% end %}
 
             \{% for process_manager in Object.all_subclasses.select { |t| t.ancestors.includes?(Posse::ProcessManagers::ProcessManager) } %}
-              store.subscribe(\{{ process_manager }}.name) do |event, metadata|
+              \{% process_manager_name = process_manager.name.gsub(/::/, ".").stringify %}
+
+              store.subscribe(\{{ process_manager_name }}) do |event, metadata|
                 \{{ process_manager }}.handle(event, metadata)
 
                 if event_number = metadata["event_number"]?
-                  store.acknowledge(\{{ process_manager }}.name, event_number.as_i64)
+                  store.acknowledge(\{{ process_manager_name }}, event_number.as_i64)
                 end
               end
             \{% end %}
@@ -73,7 +77,7 @@ module Posse
           end
 
           def {{ @type }}.run_core_pipeline(aggregate_class, command, aggregate_id : String, store : Posse::EventStore::Base? = nil, consistency : Posse::Commands::Consistency::Any = Posse::Commands::Consistency::Kind::Eventual) : Posse::Commands::Result
-            Log.debug { "Running core pipeline for #{aggregate_class} aggregate_id=#{aggregate_id} command=#{command.class}" }
+            Log.debug { "Running core pipeline for #{aggregate_class.schema_type} aggregate_id=#{aggregate_id} command=#{command.class.schema_type}" }
 
             active_store = store || self.event_store
             ensure_subscriptions!(active_store) if active_store
@@ -140,12 +144,12 @@ module Posse
             {% behaviors = [] of ASTNode %}
 
             {% for method in @type.class.methods %}
-              {% if ann = method.annotation(Posse::Commands::Behavior) %}
-                {% behaviors << ann[0] %}
+              {% if behavior_annotation = method.annotation(Posse::Commands::Behavior) %}
+                {% behaviors << behavior_annotation[0] %}
               {% end %}
             {% end %}
 
-            Log.debug { "Dispatching #{command.class} for aggregate_id=#{aggregate_id} through #{ {{ behaviors.size }} } behavior(s)" }
+            Log.debug { "Dispatching #{command.class.schema_type} for aggregate_id=#{aggregate_id} through #{ {{ behaviors.size }} } behavior(s)" }
 
             pipeline = Posse::Pipelines::Pipeline.new(command, aggregate_id)
 

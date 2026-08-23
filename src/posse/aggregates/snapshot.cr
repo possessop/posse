@@ -1,6 +1,8 @@
 module Posse
   module Aggregates
     struct Snapshot
+      include JSON::Serializable
+
       getter aggregate_type : String
       getter schema_version : Int64 = 1_i64
       getter version : Int64

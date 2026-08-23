@@ -47,10 +47,16 @@ module Untitled
 
       project Events::UserRegistered do |event, _metadata, multi|
         projection = Projections::User.new(
-          id: event.id, first_name: event.first_name, last_name: event.last_name,
-          email: event.email, password: event.password
+          id: event.id,
+          first_name: event.first_name,
+          last_name: event.last_name,
+          email: event.email,
+          password: event.password
         )
-        multi.insert("user:#{event.id}", Posse::Value.new(projection))
+
+        multi.operation do |store|
+          store.insert("user:#{event.id}", JSON.parse(projection.to_json))
+        end
       end
     end
   end

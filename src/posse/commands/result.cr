@@ -9,7 +9,7 @@ module Posse
       def initialize(
         @aggregate_id : String,
         @aggregate_version : Int64,
-        @events : Array(Posse::Events::Event) = [] of Posse::Events::Event,
+        @events : Array(Posse::Events::Event) = [] of Posse::Events::Event
       )
       end
 

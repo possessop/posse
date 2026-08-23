@@ -6,8 +6,10 @@ module Posse
 
         include JSON::Serializable
 
+        {% schema_type = @type.name.gsub(/::/, ".").stringify %}
+
         def self.schema_type : String
-          name
+          {{ schema_type }}
         end
 
         def self.schema_version : Int64

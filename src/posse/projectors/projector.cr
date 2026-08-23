@@ -4,6 +4,12 @@ module Posse
       macro included
         Log = ::Log.for(self)
 
+        {% schema_type = @type.name.gsub(/::/, ".").stringify %}
+
+        def self.schema_type : String
+          {{ schema_type }}
+        end
+
         def self.after_update(event : Posse::Events::Event, metadata : Hash(String, JSON::Any), multi : Posse::Projectors::Multi) : Nil
         end
 
@@ -17,7 +23,7 @@ module Posse
 
           def self.handle(event : Posse::Events::Event, metadata : Hash(String, JSON::Any)) : Nil
             \{% if handlers.empty? %}
-              Log.debug { "No handlers registered, skipping event #{event.class}" }
+              Log.debug { "No handlers registered, skipping event #{event.schema_type}" }
               return
             \{% else %}
               multi = Posse::Projectors::Multi.new
@@ -25,30 +31,30 @@ module Posse
               case event
               \{% for method in handlers %}
               when \{{ method.args[0].restriction }}
-                Log.debug { "Handling #{event.class}" }
+                Log.debug { "Handling #{event.schema_type}" }
 
                 if event_number = metadata["event_number"]?
-                  multi.track_version(self.name, event_number.as_i64)
+                  multi.track_version(self.schema_type, event_number.as_i64)
                 end
 
                 \{{ method.name }}(event, metadata, multi)
               \{% end %}
               else
-                Log.debug { "No matching handler for #{event.class}, skipping" }
+                Log.debug { "No matching handler for #{event.schema_type}, skipping" }
                 return
               end
 
               if multi.empty?
-                Log.debug { "No operations produced for #{event.class}, skipping commit" }
+                Log.debug { "No operations produced for #{event.schema_type}, skipping commit" }
                 return
               end
 
               begin
                 store.commit(multi)
-                Log.debug { "Committed #{multi.operations.size} operation(s) for #{event.class}" }
+                Log.debug { "Committed #{multi.operations.size} operation(s) for #{event.schema_type}" }
                 after_update(event, metadata, multi)
               rescue exception : Posse::Projectors::Exceptions::AlreadySeenEvent
-                Log.warn { "Already-seen event for #{self.name}: #{exception.message}" }
+                Log.warn { "Already-seen event for #{self.schema_type}: #{exception.message}" }
                 nil
               end
             \{% end %}
@@ -61,15 +67,15 @@ module Posse
           method_name = ("_handle_" + event_type.stringify.gsub(/[^a-zA-Z0-9_]/, "_") + "_" + block.line_number.stringify).id
 
           event_argument = block.args[0] || "_event".id
-          meta_argument = "_metadata".id
+          metadata_argument = "_metadata".id
           multi_argument = "_multi".id
 
           if block.args.size == 3
-            meta_argument = block.args[1]
+            metadata_argument = block.args[1]
             multi_argument = block.args[2]
           elsif block.args.size == 2
             if ["metadata", "meta"].includes?(block.args[1].stringify)
-              meta_argument = block.args[1]
+              metadata_argument = block.args[1]
             else
               multi_argument = block.args[1]
             end
@@ -78,7 +84,7 @@ module Posse
 
         def self.{{ method_name }}(
           {{ event_argument }} : {{ event_type }},
-          {{ meta_argument }}  : Hash(String, JSON::Any),
+          {{ metadata_argument }}  : Hash(String, JSON::Any),
           {{ multi_argument }} : Posse::Projectors::Multi
         )
           {{ block.body }}

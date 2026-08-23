@@ -12,7 +12,7 @@ module Posse
       @assigns : Hash(String, JSON::Any)? = nil
 
       def initialize(@command, @aggregate_id)
-        Log.debug { "Initialized pipeline for aggregate_id=#{@aggregate_id} command=#{@command.class}" }
+        Log.debug { "Initialized pipeline for aggregate_id=#{@aggregate_id} command=#{@command.class.schema_type}" }
       end
 
       def halt : self

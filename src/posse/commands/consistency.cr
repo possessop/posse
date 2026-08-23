@@ -8,7 +8,7 @@ module Posse
 
       record Wait, handlers : Array(String) do
         def self.[](*handlers)
-          new(handlers.map(&.to_s).to_a)
+          new(handlers.map(&.to_s.gsub("::", ".")).to_a)
         end
       end
 

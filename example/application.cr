@@ -84,7 +84,7 @@ snapshot_store = Example::Aggregates::User.snapshot_store.as(Posse::Aggregates::
 snapshot_every = Example::Aggregates::User.snapshot_every.not_nil!
 
 store = Example::Projectors::User.store.as(Posse::Projectors::Stores::InMemory)
-projector_version = store.versions["Example::Projectors::User"]? || 0_i64
+projector_version = store.versions["Example.Projectors.User"]? || 0_i64
 
 puts "\nSnapshot cadence check (snapshot_every=#{snapshot_every}):"
 

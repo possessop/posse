@@ -19,8 +19,8 @@ module Posse
             @waiters.clear
           end
 
-          waiters_to_wake.each do |ch|
-            ch.close unless ch.closed?
+          waiters_to_wake.each do |channel|
+            channel.close unless channel.closed?
           end
         end
 
@@ -36,38 +36,46 @@ module Posse
         end
 
         private def wait_for_handlers(handlers : Array(String), target_version : Int64, wait_timeout : Time::Span)
-          start_time = Time.monotonic
+          deadline = Time.monotonic + wait_timeout
 
           loop do
-            channel = nil
+            channel = Channel(Nil).new
+            added_to_waiters = false
 
             @tracker_mutex.synchronize do
               if handlers.all? { |h| @handler_versions[h] >= target_version }
                 return
               else
-                channel = Channel(Nil).new
                 @waiters << channel
+                added_to_waiters = true
               end
             end
 
-            if channel
-              elapsed = Time.monotonic - start_time
-              remaining = wait_timeout - elapsed
+            remaining = deadline - Time.monotonic
 
-              if remaining <= Time::Span.zero
-                Log.warn { "Timeout waiting for handlers #{handlers} to reach version #{target_version}" }
+            if remaining <= Time::Span.zero
+              if added_to_waiters
                 @tracker_mutex.synchronize { @waiters.delete(channel) }
-                return
               end
 
-              select
-              when channel.receive?
-                # Woken up by `acknowledge`. The loop will restart and evaluate the condition again.
-              when timeout(remaining)
-                Log.warn { "Timeout waiting for handlers #{handlers} to reach version #{target_version}" }
+              Log.warn { "Timeout waiting for handlers #{handlers} to reach version #{target_version}" }
+
+              return
+            end
+
+            select
+            when channel.receive?
+              if added_to_waiters
                 @tracker_mutex.synchronize { @waiters.delete(channel) }
-                return
               end
+            when timeout(remaining)
+              if added_to_waiters
+                @tracker_mutex.synchronize { @waiters.delete(channel) }
+              end
+
+              Log.warn { "Timeout waiting for handlers #{handlers} to reach version #{target_version}" }
+
+              return
             end
           end
         end

@@ -7,6 +7,12 @@ module Posse
         @@snapshot_store : Posse::Aggregates::Stores::Store? = nil
         @@snapshot_every : Int64? = nil
 
+        {% schema_type = @type.name.gsub(/::/, ".").stringify %}
+
+        def self.schema_type : String
+          {{ schema_type }}
+        end
+
         def self.snapshot_store : Posse::Aggregates::Stores::Store?
           @@snapshot_store
         end
@@ -33,7 +39,7 @@ module Posse
         end
 
         def apply(event : Posse::Events::Event)
-          Log.debug { "Applying #{event.class}" }
+          Log.debug { "Applying #{event.schema_type}" }
 
           dispatch_event(event)
           @changes << event
@@ -132,7 +138,7 @@ module Posse
             \{% end %}
 
             \{% if on_handlers.empty? %}
-              Log.warn { "Default event handler has been called for #{event.class}" }
+              Log.warn { "Default event handler has been called for #{event.schema_type}" }
             \{% else %}
               case event
               \{% for event_type in on_handlers %}
@@ -140,7 +146,7 @@ module Posse
                 on(event.as(\{{ event_type }}))
               \{% end %}
               else
-                Log.warn { "Default event handler has been called for #{event.class}" }
+                Log.warn { "Default event handler has been called for #{event.schema_type}" }
               end
             \{% end %}
           end

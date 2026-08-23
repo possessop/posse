@@ -123,12 +123,12 @@ module Posse
 
       private def publish(event : Posse::Events::Event, metadata : Hash(String, JSON::Any)) : Nil
         subscribers = @mutex.synchronize { @subscribers.dup }
-        Log.debug { "Notifying #{subscribers.size} subscriber(s) for event #{event.class.name}" }
+        Log.debug { "Notifying #{subscribers.size} subscriber(s) for event #{event.schema_type}" }
 
         subscribers.each do |subscriber_name, subscriber_block|
           subscriber_block.call(event, metadata)
         rescue ex
-          Log.error(exception: ex) { "Subscriber '#{subscriber_name}' raised while handling #{event.class}" }
+          Log.error(exception: ex) { "Subscriber '#{subscriber_name}' raised while handling #{event.schema_type}" }
         end
       end
 
@@ -137,7 +137,7 @@ module Posse
           "stream_id"      => JSON::Any.new(stream_id),
           "stream_version" => JSON::Any.new(stream_version),
           "event_number"   => JSON::Any.new(event_number),
-          "appended_at"    => JSON::Any.new(Time.utc.to_s),
+          "appended_at"    => JSON::Any.new(Time.utc.to_rfc3339),
         }
       end
     end
